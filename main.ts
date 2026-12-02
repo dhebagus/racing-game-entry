@@ -128,8 +128,15 @@ function refusalReport(dir: string, caps: DossierCaps, err: Error): string {
         if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) {
           found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters, not starting with . or -`);
         }
-        if (lstatSync(path).size > maxShotBytes) {
-          found.push(`dossier cap: screenshots/${name} is ${n(lstatSync(path).size)} bytes (max ${n(maxShotBytes)})`);
+        let shotBytes = -1;
+        try {
+          shotBytes = lstatSync(path).size;
+        } catch {
+          found.push(`dossier: screenshots/${name} cannot be read`);
+          continue;
+        }
+        if (shotBytes > maxShotBytes) {
+          found.push(`dossier cap: screenshots/${name} is ${n(shotBytes)} bytes (max ${n(maxShotBytes)})`);
         }
         const head = Buffer.alloc(8);
         const fd = openSync(path, 'r');
