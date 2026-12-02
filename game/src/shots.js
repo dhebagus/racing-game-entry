@@ -61,6 +61,27 @@ export function stageShot(name, race, seed) {
     startRace(race);
     race.screen = SCREEN_RESULTS;
     race.raceTime = 36.4;
+    // The field as it crossed the line: Rook just ahead of the player, the
+    // rest behind, so the HUD's P2 and LAP 3/3 match the results panel.
+    const L = race.track.length;
+    const finishS = [3 * L + 40, 3 * L - 120, 3 * L - 260, 3 * L + 110, 3 * L - 380, 3 * L - 500];
+    race.cars.forEach((car, i) => {
+      const p = pointAt(race.track, finishS[i]);
+      const nx = -p.ty;
+      const ny = p.tx;
+      const lane = i === 0 ? -12 : (i % 2 === 0 ? 20 : -22);
+      car.x = p.x + nx * lane;
+      car.y = p.y + ny * lane;
+      car.heading = Math.atan2(p.ty, p.tx);
+      car.s = finishS[i];
+      car.sWrapped = finishS[i] % L;
+      car.hint = p.index;
+      car.lateral = lane;
+      car.speed = 0;
+      car.lap = i === 0 || i === 3 ? 4 : 3;
+      car.finished = i === 0 || i === 3;
+      car.finishTime = i === 3 ? 35.9 : 36.4;
+    });
     race.player.bestLap = 10.931;
     race.player.lastLap = 10.931;
     race.results = {

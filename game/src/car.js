@@ -115,7 +115,7 @@ export function stepCar(car, track, drive, dt) {
     // Reflect the heading off the wall and bleed speed.
     const hitSpeed = Math.abs(car.speed);
     const wallAngle = Math.atan2(p.ty, p.tx);
-    car.heading = 2 * wallAngle - car.heading + Math.PI;
+    car.heading = 2 * wallAngle - car.heading;
     car.speed *= 0.45;
     car.scrape = 1;
     if (hitSpeed > 340 && car.invulnerable <= 0) events.push('barrier');

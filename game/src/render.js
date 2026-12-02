@@ -6,7 +6,7 @@
 import { LAPS, WORLD_H, WORLD_W } from './config.js';
 import { pointAt, wrapS } from './track.js';
 import {
-  SCREEN_COUNTDOWN, SCREEN_OVER, SCREEN_PAUSED, SCREEN_RACE,
+  COUNTDOWN, SCREEN_COUNTDOWN, SCREEN_OVER, SCREEN_PAUSED, SCREEN_RACE,
   SCREEN_RESULTS, SCREEN_TITLE, playerPlace, raceOrder,
 } from './race.js';
 
@@ -425,11 +425,16 @@ function drawHud(ctx, race) {
   ctx.font = '13px sans-serif';
   ctx.fillText(`BEST LAP ${fmtTime(player.bestLap)}`, VIEW_W - 30, 66);
   drawMinimap(ctx, race);
-  // Bottom hint.
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.font = '13px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('↑ accelerate · ↓ brake · ← → steer · SPACE nitro · P pause · M sound', VIEW_W / 2, VIEW_H - 12);
+  // Bottom hint in its own pill, only while racing, so it never sits on the road.
+  if (race.screen === SCREEN_RACE || race.screen === SCREEN_COUNTDOWN) {
+    ctx.font = '13px sans-serif';
+    const hint = '↑ accelerate · ↓ brake · ← → steer · SPACE nitro · P pause · M sound';
+    const tw = ctx.measureText(hint).width;
+    panel(ctx, VIEW_W / 2 - tw / 2 - 14, VIEW_H - 34, tw + 28, 24);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.textAlign = 'center';
+    ctx.fillText(hint, VIEW_W / 2, VIEW_H - 17);
+  }
 }
 
 /** The whole circuit shrunk into the corner, with every car as a dot. */

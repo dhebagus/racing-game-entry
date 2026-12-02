@@ -16,7 +16,7 @@ export const SCREEN_RESULTS = 'results';
 export const SCREEN_OVER = 'over';
 
 /** Countdown length in seconds before the lights go out. */
-const COUNTDOWN = 3.2;
+export const COUNTDOWN = 3.2;
 /** Seconds of invulnerability after a barrier hit costs a life. */
 const HIT_COOLDOWN = 1.6;
 
