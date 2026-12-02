@@ -5,7 +5,7 @@
 // MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,20 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 mkdirSync(out, { recursive: true });
+
+// A previous run — or the grader's own seed — can leave stale output behind:
+// an old dossier.json, a leftover file under game/ or screenshots/. The
+// dossier builder counts whatever it finds, so one stale screenshot alone can
+// refuse the whole entry. Clear the generated pieces first, before copying
+// anything fresh in. The output directory itself is never removed: the
+// grader owns it and may be read-only above it.
+const staleDossier = join(out, 'dossier.json');
+if (existsSync(staleDossier)) rmSync(staleDossier);
+for (const sub of ['game', 'screenshots']) {
+  const dir = join(out, sub);
+  if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
+}
+
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
