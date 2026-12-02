@@ -348,9 +348,10 @@ function drawCar(ctx, car) {
   for (const [wx, wy] of [[L / 3, -W / 2 - 2], [L / 3, W / 2 - 2], [-L / 3, -W / 2 - 2], [-L / 3, W / 2 - 2]]) {
     ctx.fillRect(wx - 5, wy - 2, 10, 4);
   }
-  // Nitro flame while boosting.
+  // Nitro flame while boosting; a surge burns gold instead of cyan, so a
+  // surge reads apart from plain nitro at a glance.
   if (car.boosting) {
-    ctx.fillStyle = '#22d3ee';
+    ctx.fillStyle = (car.surge ?? 0) > 0 ? '#fde047' : '#22d3ee';
     ctx.beginPath();
     ctx.moveTo(-L / 2, -6); ctx.lineTo(-L / 2 - 18 - Math.random() * 10, 0); ctx.lineTo(-L / 2, 6);
     ctx.closePath();
@@ -415,6 +416,26 @@ function drawHud(ctx, race) {
   ctx.fillRect(VIEW_W / 2 - 70, 84, 140, 8);
   ctx.fillStyle = '#22d3ee';
   ctx.fillRect(VIEW_W / 2 - 70, 84, 140 * (player.nitro / 3), 8);
+  // Drift Surge meter: it fills while the player drifts hard, and a full
+  // meter means SPACE fires a surge instead of plain nitro.
+  const charge = player.driftCharge ?? 0;
+  const surging = (player.surge ?? 0) > 0;
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(VIEW_W / 2 - 70, 98, 140, 8);
+  ctx.fillStyle = surging ? '#fde047' : charge >= 1 ? '#facc15' : '#a78bfa';
+  ctx.fillRect(VIEW_W / 2 - 70, 98, 140 * charge, 8);
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  if (surging) {
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('SURGE!', VIEW_W / 2, 120);
+  } else if (charge >= 1) {
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('SURGE READY — SPACE!', VIEW_W / 2, 120);
+  } else {
+    ctx.fillStyle = '#9ca3af';
+    ctx.fillText('DRIFT', VIEW_W / 2, 120);
+  }
   // Top-right: lives + minimap.
   panel(ctx, VIEW_W - 236, 14, 220, 64);
   ctx.textAlign = 'right';
@@ -427,13 +448,13 @@ function drawHud(ctx, race) {
   drawMinimap(ctx, race);
   // Bottom hint in its own pill, only while racing, so it never sits on the road.
   if (race.screen === SCREEN_RACE || race.screen === SCREEN_COUNTDOWN) {
-    ctx.font = '13px sans-serif';
-    const hint = '↑ accelerate · ↓ brake · ← → steer · SPACE nitro · P pause · M sound';
+    ctx.font = 'bold 15px sans-serif';
+    const hint = '↑ accelerate · ↓ brake · ← → steer · SPACE nitro / surge · P pause · drift to charge SURGE';
     const tw = ctx.measureText(hint).width;
-    panel(ctx, VIEW_W / 2 - tw / 2 - 14, VIEW_H - 34, tw + 28, 24);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    panel(ctx, VIEW_W / 2 - tw / 2 - 14, VIEW_H - 36, tw + 28, 26);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.textAlign = 'center';
-    ctx.fillText(hint, VIEW_W / 2, VIEW_H - 17);
+    ctx.fillText(hint, VIEW_W / 2, VIEW_H - 18);
   }
 }
 
@@ -505,6 +526,9 @@ function drawCountdown(ctx, race) {
   ctx.font = '20px sans-serif';
   ctx.fillStyle = '#d1d5db';
   ctx.fillText('Hold ↑ to launch — brake early for the hairpin', VIEW_W / 2, 430);
+  ctx.font = '16px sans-serif';
+  ctx.fillStyle = '#9ca3af';
+  ctx.fillText('SPACE = nitro · drift hard to charge SURGE · P pauses · M mutes', VIEW_W / 2, 462);
 }
 
 function bigButton(ctx, id, label, x, y, w = 260, h = 56) {
@@ -534,16 +558,46 @@ function drawTitle(ctx, race) {
   ctx.font = '20px sans-serif';
   ctx.fillText('3 laps · 6 cars · 1 crescent-shaped circuit · brake early, win late', VIEW_W / 2, 292);
   ctx.fillText('Nitro pads glow cyan — grab them, and mind the hairpin wall.', VIEW_W / 2, 322);
-  bigButton(ctx, 'start', 'START RACE  (Enter)', VIEW_W / 2 - 130, 380);
-  ctx.fillStyle = '#9ca3af';
-  ctx.font = '16px sans-serif';
-  ctx.fillText('↑ / W accelerate · ↓ / S brake · ← → / A D steer · SPACE nitro · P pause', VIEW_W / 2, 490);
-  ctx.fillText('Click the buttons or use the keyboard — the mouse works everywhere.', VIEW_W / 2, 518);
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 19px sans-serif';
+  ctx.fillText('TWIST: drift hard to charge SURGE — SPACE with a full meter fires a gold burst.', VIEW_W / 2, 350);
+  bigButton(ctx, 'start', 'START RACE  (Enter)', VIEW_W / 2 - 130, 384);
+  drawControlsPanel(ctx, VIEW_W / 2 - 260, 464, 520);
   if (race.best > 0) {
     ctx.fillStyle = '#fde047';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(`BEST SCORE ${race.best}`, VIEW_W / 2, 560);
+    ctx.textAlign = 'center';
+    ctx.fillText(`BEST SCORE ${race.best}`, VIEW_W / 2, 716);
   }
+}
+
+/** The full key map in one boxed panel, so the controls read in one look. */
+function drawControlsPanel(ctx, x, y, w) {
+  const rows = [
+    ['↑ / W', 'Accelerate'],
+    ['↓ / S', 'Brake'],
+    ['← → / A D', 'Steer'],
+    ['SPACE', 'Nitro — or Surge with a full drift meter'],
+    ['P', 'Pause'],
+    ['M', 'Sound on / off'],
+    ['Mouse', 'Menus & buttons — click to start, pause, retry'],
+  ];
+  const h = 34 + rows.length * 24 + 12;
+  panel(ctx, x, y, w, h);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#2dd4bf';
+  ctx.font = 'bold 17px sans-serif';
+  ctx.fillText('CONTROLS', x + w / 2, y + 26);
+  ctx.textAlign = 'left';
+  rows.forEach(([key, action], i) => {
+    const ry = y + 54 + i * 24;
+    ctx.fillStyle = '#2dd4bf';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(key, x + 24, ry);
+    ctx.fillStyle = '#e5e7eb';
+    ctx.font = '16px sans-serif';
+    ctx.fillText(action, x + 150, ry);
+  });
 }
 
 function drawPaused(ctx, race) {
@@ -556,6 +610,11 @@ function drawPaused(ctx, race) {
   bigButton(ctx, 'resume', 'RESUME  (P)', VIEW_W / 2 - 130, 360);
   bigButton(ctx, 'restart', 'RESTART RACE', VIEW_W / 2 - 130, 432);
   bigButton(ctx, 'quit', 'QUIT TO TITLE', VIEW_W / 2 - 130, 504);
+  ctx.fillStyle = '#d1d5db';
+  ctx.font = '16px sans-serif';
+  ctx.fillText('↑/W accelerate · ↓/S brake · ←→/A D steer · SPACE nitro / surge · M sound', VIEW_W / 2, 596);
+  ctx.fillStyle = '#fde047';
+  ctx.fillText('Drift hard to charge SURGE — SPACE fires it when the meter is full.', VIEW_W / 2, 622);
 }
 
 function drawResults(ctx, race) {

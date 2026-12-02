@@ -3,7 +3,7 @@
 // faster field, and the score carries across heats until lives run out.
 
 import { BEST_LAP_BONUS, BOLT_POINTS, BOLT_SPOTS, CAR_DEFS, FINISH_POINTS,
-  HEAT_PACE, LAPS, LIVES, NITRO_PADS,
+  HEAT_PACE, LAPS, LIVES, NITRO_PADS, SURGE_POINTS,
 } from './config.js';
 import { buildTrack, pointAt, signedDelta } from './track.js';
 import { createCar, driveAI, separateCars, stepCar } from './car.js';
@@ -140,6 +140,10 @@ export function stepRace(race, input, dt) {
     for (const e of events) {
       if (e === 'barrier' && car.isPlayer) loseLife(race, car);
       if (e === 'scrape') spawnSparks(race, car);
+      if (e === 'surge' && car.isPlayer) {
+        race.score += SURGE_POINTS;
+        flash(race, `SURGE! +${SURGE_POINTS}`, 1.6);
+      }
     }
     if (car.isPlayer && car.drift !== 0 && Math.abs(car.speed) > 300) {
       spawnSmoke(race, car);

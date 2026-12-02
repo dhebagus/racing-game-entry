@@ -12,11 +12,14 @@ S-curve down the west side — against five rivals, each driving a car with
 its own silhouette, pace and racing lane.
 
 - **Drive:** ↑/W accelerate, ↓/S brake, ← →/A D steer, SPACE nitro, P pause, M sound. The mouse works all the menus.
+- **The twist — Drift Surge:** hold a hard turn at speed and the car drifts, charging the purple DRIFT meter under the speedometer. A full meter turns SPACE into a SURGE — a gold burst faster than any nitro pad, worth +15 points, that burns no nitro. The meter bleeds away if you drive straight, so the charge is earned corner by corner.
 - **Race:** 3 laps, 6 cars, position, lap counter, speedometer, best lap and a live minimap in the HUD.
-- **Score:** finishing position points, a best-lap bonus, +10 per spark bolt, +5 per nitro pad.
+- **Score:** finishing position points, a best-lap bonus, +10 per spark bolt, +5 per nitro pad, +15 per surge.
 - **Lives:** 3. A hard hit on a barrier costs one; at zero lives the run is over.
 - **Heats:** finishing opens the next heat with a faster field; the score carries over.
 - **Feel:** drift smoke and skid marks when you turn hard at speed, sparks and a speed cut on the wall, a 3-light countdown start, and a synthesised engine hum and skid hiss (WebAudio, no audio files).
+- **Controls, in one place:** the title screen carries a full CONTROLS panel (every key and what it does), the pause screen repeats it, and a hint pill runs along the bottom of every race.
+- **Responsive:** the 1280×800 view letterboxes to any window at its own 16:10 aspect — never stretched, never clipped, from a phone-sized window up to a wide monitor.
 
 Corners reward braking early: the hairpin cannot be taken flat out, and the
 AI brakes for it too — plus a rubber band keeps the field close for the

@@ -49,6 +49,9 @@ export function stageShot(name, race, seed) {
       car.bestLap = 11.482;
       car.nitro = i === 0 ? 2 : 0;
       car.drift = i === 0 ? 0.3 : 0;
+      // The player has just drifted the S-curve, so the drift meter is full
+      // and SURGE READY shows in the HUD — the twist, visible in one look.
+      car.driftCharge = i === 0 ? 1 : 0;
     });
     race.player.bestLap = 11.482;
     race.player.lastLap = 11.482;

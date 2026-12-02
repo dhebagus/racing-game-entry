@@ -13,7 +13,7 @@ import {
   stepRace, toTitle,
 } from './race.js';
 import { createInput, takePress, clearPresses, ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE } from './input.js';
-import { createRenderer, draw } from './render.js';
+import { createRenderer, draw, VIEW_H, VIEW_W } from './render.js';
 import {
   createAudio, unlockAudio, updateEngine, setMuted,
   playCountBeep, playGoBeep, playLapBeep, playPickupBeep, playCrashBeep,
@@ -31,6 +31,24 @@ const status = document.getElementById('status');
 const race = createRace();
 const renderer = createRenderer(canvas);
 const audio = createAudio();
+
+/**
+ * Responsiveness: fit the 1280×800 view into the window at its own aspect
+ * ratio, centred, with letterbox bars instead of a stretch. Nothing is ever
+ * clipped or squashed, from a phone-sized window up to a wide monitor.
+ * Mouse clicks keep working because input maps through getBoundingClientRect.
+ */
+function fitCanvas() {
+  const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+  const w = Math.max(1, Math.floor(VIEW_W * scale));
+  const h = Math.max(1, Math.floor(VIEW_H * scale));
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+  canvas.style.left = `${Math.floor((window.innerWidth - w) / 2)}px`;
+  canvas.style.top = `${Math.floor((window.innerHeight - h) / 2)}px`;
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
 
 function readBest() {
   try {

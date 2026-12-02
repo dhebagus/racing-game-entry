@@ -1,8 +1,9 @@
 // One racing car: arcade physics for the player and the racing line driver
 // for the AI. A car holds a heading and a speed along it; steering bends
-// the heading, hard steering at speed breaks traction and the car drifts.
+// the heading, hard steering at speed breaks traction and the car drifts —
+// and drifting charges the Drift Surge meter, the game's twist.
 
-import { BARRIER_PAD, STEP } from './config.js';
+import { BARRIER_PAD, DRIFT_CHARGE_TIME, STEP, SURGE_SECONDS } from './config.js';
 import { headingAt, nearestOnTrack, pointAt, signedDelta, wrapS } from './track.js';
 
 /** Create a car on the grid at arc distance `s`, lateral `lateral`. */
@@ -22,6 +23,10 @@ export function createCar(def, track, s, lateral, isPlayer) {
     lateral,
     hint: p.index,
     drift: 0,
+    /** Drift Surge charge, 0..1; a full meter arms the surge on SPACE. */
+    driftCharge: 0,
+    /** Seconds of surge boost left; 0 means no surge is running. */
+    surge: 0,
     nitro: 0,
     boosting: false,
     offTrack: false,
@@ -50,13 +55,26 @@ function angleDiff(a, b) {
 /**
  * Advance one car one step. `drive` is {throttle, brake, steer, nitro} for
  * the player; the AI fills it in from the racing line. Returns events the
- * race loop reacts to: 'barrier' on a hard wall hit, 'scrape' on a graze.
+ * race loop reacts to: 'barrier' on a hard wall hit, 'scrape' on a graze,
+ * 'surge' when a full drift meter fires a surge boost on SPACE.
  */
 export function stepCar(car, track, drive, dt) {
   const def = car.def;
   const events = [];
-  const top = def.topSpeed * (car.boosting ? 1.35 : 1);
-  const accel = def.accel * (car.boosting ? 1.6 : 1);
+
+  // Drift Surge: a full meter plus SPACE fires the surge. It is the only
+  // boost the pads cannot give, and it pays for itself in speed, not nitro.
+  if (drive.nitro && car.driftCharge >= 1 && car.surge <= 0) {
+    car.surge = SURGE_SECONDS;
+    car.driftCharge = 0;
+    events.push('surge');
+  }
+  if (car.surge > 0) car.surge -= dt;
+  const surging = car.surge > 0;
+  // While surging the car outruns even a nitro boost, and the surge burns
+  // no nitro: the meter, not the tank, paid for it.
+  const top = def.topSpeed * (car.boosting ? 1.35 : 1) * (surging ? 1.5 : 1);
+  const accel = def.accel * (car.boosting ? 1.6 : 1) * (surging ? 1.8 : 1);
 
   // Throttle, brake and drag.
   if (drive.throttle) car.speed += accel * dt;
@@ -73,10 +91,18 @@ export function stepCar(car, track, drive, dt) {
   const targetDrift = hardTurn ? drive.steer * 0.5 * speedRatio : 0;
   car.drift += (targetDrift - car.drift) * Math.min(1, dt * 6);
   if (hardTurn) car.speed -= car.speed * 0.25 * dt; // drifting scrubs speed
+  // Drifting charges the surge meter; coasting or driving straight lets it
+  // bleed away slowly, so the charge is earned corner by corner.
+  if (hardTurn && speedRatio > 0.55) {
+    car.driftCharge = Math.min(1, car.driftCharge + dt / DRIFT_CHARGE_TIME);
+  } else {
+    car.driftCharge = Math.max(0, car.driftCharge - dt * 0.3);
+  }
 
-  // Nitro burns while held and charged.
-  car.boosting = Boolean(drive.nitro && car.nitro > 0 && car.speed > 60);
-  if (car.boosting) car.nitro = Math.max(0, car.nitro - dt * 1.4);
+  // Nitro burns while held and charged; a surge shows the same flame but
+  // burns no nitro, because the drift meter already paid for it.
+  car.boosting = Boolean((drive.nitro && car.nitro > 0 && car.speed > 60) || surging);
+  if (car.boosting && !surging) car.nitro = Math.max(0, car.nitro - dt * 1.4);
 
   car.speed = Math.max(-140, Math.min(top, car.speed));
   const vx = Math.cos(car.heading + car.drift * 0.4) * car.speed;

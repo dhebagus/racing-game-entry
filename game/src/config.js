@@ -1,6 +1,8 @@
 // Crescent Bay Grand Prix — tuning, track shape and the six cars.
 // Everything here is original: the circuit is my own layout, the cars are
 // my own silhouettes, and no name, colour or shape copies a real series.
+// The twist is Drift Surge: hard cornering charges a meter, and a full
+// meter turns SPACE into a surge boost no pad can give.
 
 /** Fixed physics step, seconds. */
 export const STEP = 1 / 60;
@@ -23,6 +25,15 @@ export const FINISH_POINTS = [100, 75, 60, 45, 30, 15];
 export const BOLT_POINTS = 10;
 /** Best-lap bonus at most this many points. */
 export const BEST_LAP_BONUS = 50;
+/**
+ * Drift Surge — the game's twist. Holding a hard turn at speed charges the
+ * drift meter; this many seconds of drifting fills it. Pressing SPACE with
+ * a full meter fires a surge boost that lasts this long and pays this many
+ * points. Nitro pads refill nitro; only drifting earns a surge.
+ */
+export const DRIFT_CHARGE_TIME = 1.2;
+export const SURGE_SECONDS = 1.6;
+export const SURGE_POINTS = 15;
 
 /**
  * Control points of the Crescent Bay circuit, a closed loop. The bottom
