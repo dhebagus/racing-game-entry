@@ -3,14 +3,14 @@
 // renderer paints what is there. The game moves between six screens:
 // title, countdown, race, paused, results and game over.
 //
-// ?shot=start|play|finish (with &seed=N) stages that scene instead of
+// ?shot=start|play|surge|finish (with &seed=N) stages that scene instead of
 // running the loop, paints it twice and sets window.__shotReady.
 
 import { BEST_KEY, STEP } from './config.js';
 import {
   SCREEN_COUNTDOWN, SCREEN_OVER, SCREEN_PAUSED, SCREEN_RACE,
-  SCREEN_RESULTS, SCREEN_TITLE, createRace, nextHeat, startRace,
-  stepRace, toTitle,
+  SCREEN_RESULTS, SCREEN_TITLE, createRace, nextHeat, playerPlace,
+  startRace, stepRace, toTitle,
 } from './race.js';
 import { createInput, takePress, clearPresses, ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE } from './input.js';
 import { createRenderer, draw, VIEW_H, VIEW_W } from './render.js';
@@ -189,7 +189,7 @@ function runGame() {
 
     draw(renderer, race, input);
     const statusText = screen === SCREEN_RACE && p
-      ? `Lap ${Math.min(Math.max(p.lap, 1), 3)} of 3, ${Math.round(Math.abs(p.speed) * 0.55)} kilometres per hour, score ${race.score}`
+      ? `Lap ${Math.min(Math.max(p.lap, 1), 3)} of 3, position ${playerPlace(race)} of 6, ${Math.round(Math.abs(p.speed) * 0.55)} kilometres per hour, score ${race.score}`
       : screen === SCREEN_TITLE ? 'Crescent Bay Grand Prix. Press Enter to start.'
         : screen === SCREEN_RESULTS ? `Finished. Score ${race.score}.`
           : screen === SCREEN_OVER ? `Game over. Score ${race.score}.` : '';

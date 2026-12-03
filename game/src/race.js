@@ -38,6 +38,8 @@ export function createRace() {
     message: '',
     messageTime: 0,
     results: null,
+    lapBannerLap: 0,
+    lapBannerTime: 0,
     best: 0,
     muted: false,
     player: null,
@@ -108,6 +110,7 @@ function lapOf(car, track) {
 /** One fixed step of the race, driven by the main loop. */
 export function stepRace(race, input, dt) {
   if (race.messageTime > 0) race.messageTime -= dt;
+  if (race.lapBannerTime > 0) race.lapBannerTime -= dt;
   for (const p of race.pads) if (p.cooldown > 0) p.cooldown -= dt;
   updateParticles(race, dt);
 
@@ -145,10 +148,18 @@ export function stepRace(race, input, dt) {
         flash(race, `SURGE! +${SURGE_POINTS}`, 1.6);
       }
     }
-    if (car.isPlayer && car.drift !== 0 && Math.abs(car.speed) > 300) {
-      spawnSmoke(race, car);
-      dropSkid(race, car);
+    if (car.drift !== 0 && Math.abs(car.speed) > 300) {
+      if (car.isPlayer) {
+        spawnSmoke(race, car);
+        dropSkid(race, car);
+      } else if (Math.random() > 0.6) {
+        // Rivals smoke and mark the road too, just less often, so a hard
+        // corner reads as the whole field fighting for grip.
+        spawnSmoke(race, car);
+        if (Math.abs(car.drift) > 0.18) dropSkid(race, car);
+      }
     }
+    if (car.surge > 0) spawnGold(race, car);
     // Lap bookkeeping for every car.
     const lap = lapOf(car, race.track);
     if (lap > car.lap && lap <= LAPS + 1) {
@@ -158,8 +169,11 @@ export function stepRace(race, input, dt) {
       if (lapTime < car.bestLap) car.bestLap = lapTime;
       car.lap = lap;
       if (car.isPlayer) {
-        if (lap <= LAPS) flash(race, `LAP ${lap}/${LAPS}`, 1.6);
-        else finishCar(race, car);
+        if (lap <= LAPS) {
+          flash(race, `LAP ${lap}/${LAPS}`, 1.6);
+          race.lapBannerLap = lap;
+          race.lapBannerTime = 1.8;
+        } else finishCar(race, car);
       } else if (lap > LAPS) {
         finishCar(race, car);
       }
@@ -252,6 +266,22 @@ function spawnSparks(race, car) {
       life: 0.4, max: 0.4,
     });
   }
+}
+
+/** Gold embers shed by a surging car, two a step, capped with the rest. */
+function spawnGold(race, car) {
+  const back = 24;
+  for (let i = 0; i < 2; i++) {
+    race.particles.push({
+      kind: 'gold',
+      x: car.x - Math.cos(car.heading) * back + (Math.random() - 0.5) * 10,
+      y: car.y - Math.sin(car.heading) * back + (Math.random() - 0.5) * 10,
+      vx: -Math.cos(car.heading) * 60 + (Math.random() - 0.5) * 40,
+      vy: -Math.sin(car.heading) * 60 + (Math.random() - 0.5) * 40,
+      life: 0.55, max: 0.55,
+    });
+  }
+  if (race.particles.length > 700) race.particles.splice(0, 100);
 }
 
 function spawnSmoke(race, car) {

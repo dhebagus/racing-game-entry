@@ -81,6 +81,7 @@ export function draw(renderer, race, input) {
   drawWorld(ctx, race, cam);
   ctx.restore();
   drawHud(ctx, race);
+  if (race.lapBannerTime > 0 && race.screen === SCREEN_RACE) drawLapBanner(ctx, race);
   if (race.screen === SCREEN_COUNTDOWN) drawCountdown(ctx, race);
   if (race.screen === SCREEN_PAUSED) drawPaused(ctx, race);
   if (race.screen === SCREEN_RESULTS) drawResults(ctx, race);
@@ -98,6 +99,7 @@ function drawWorld(ctx, race, cam) {
   ctx.fillStyle = 'rgba(255,255,255,0.03)';
   for (let x = 0; x < WORLD_W; x += 160) ctx.fillRect(x, 0, 80, WORLD_H);
   for (let y = 0; y < WORLD_H; y += 160) ctx.fillRect(0, y, WORLD_W, 80);
+  drawScenery(ctx, race);
   drawTrees(ctx, race);
   drawRibbon(ctx, track);
   drawStartLine(ctx, track);
@@ -112,25 +114,188 @@ let treeSpots = null;
 function drawTrees(ctx, race) {
   if (!treeSpots) {
     // Deterministic scatter: a fixed seed so the world never reshuffles.
+    // Spots too close to the ribbon are rejected, so no tree grows through
+    // the asphalt the way the first scatter allowed.
     let seed = 1234567;
     const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const track = race.track;
+    const clearOfTrack = (x, y, d) => {
+      for (let i = 0; i < track.count; i += 3) {
+        const dx = track.xs[i] - x;
+        const dy = track.ys[i] - y;
+        if (dx * dx + dy * dy < d * d) return false;
+      }
+      return true;
+    };
     treeSpots = [];
-    for (let i = 0; i < 90; i++) {
-      const x = 60 + rnd() * (WORLD_W - 120);
-      const y = 60 + rnd() * (WORLD_H - 120);
-      treeSpots.push([x, y]);
+    let tries = 0;
+    while (treeSpots.length < 110 && tries < 900) {
+      tries += 1;
+      const x = 50 + rnd() * (WORLD_W - 100);
+      const y = 50 + rnd() * (WORLD_H - 100);
+      if (!clearOfTrack(x, y, track.half + 34)) continue;
+      treeSpots.push([x, y, 0.75 + rnd() * 0.7, rnd()]);
     }
   }
-  ctx.fillStyle = '#2c5d2a';
-  for (const [x, y] of treeSpots) {
+  for (const [x, y, s, tone] of treeSpots) {
+    // Trunk, then a two-tone canopy with a sunlit crown.
+    ctx.fillStyle = '#5b4632';
+    ctx.fillRect(x - 2 * s, y + 6 * s, 4 * s, 9 * s);
+    ctx.fillStyle = tone > 0.5 ? '#2c5d2a' : '#27512a';
     ctx.beginPath();
-    ctx.arc(x, y, 16, 0, Math.PI * 2);
+    ctx.arc(x, y, 17 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = tone > 0.5 ? '#3f7d34' : '#356b2f';
+    ctx.beginPath();
+    ctx.arc(x - 5 * s, y - 5 * s, 11 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,220,0.10)';
+    ctx.beginPath();
+    ctx.arc(x - 8 * s, y - 9 * s, 6 * s, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#3c7a35';
-  for (const [x, y] of treeSpots) {
+}
+
+let grassPatches = null;
+function drawGrassPatches(ctx) {
+  if (!grassPatches) {
+    let seed = 987654;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    grassPatches = [];
+    for (let i = 0; i < 46; i++) {
+      grassPatches.push([rnd() * WORLD_W, rnd() * WORLD_H, 40 + rnd() * 90, rnd() > 0.5]);
+    }
+  }
+  for (const [x, y, r, light] of grassPatches) {
+    ctx.fillStyle = light ? 'rgba(255,255,200,0.05)' : 'rgba(0,60,0,0.06)';
     ctx.beginPath();
-    ctx.arc(x - 4, y - 4, 10, 0, Math.PI * 2);
+    ctx.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Fixed scenery the scatter cannot place: the bay itself in the infield, a
+ * grandstand on the home straight, team tents and floodlights. Every spot
+ * is hand-picked clear of the ribbon, so the furniture never touches the
+ * racing line.
+ */
+function drawScenery(ctx, race) {
+  drawGrassPatches(ctx);
+  drawBay(ctx);
+  drawGrandstand(ctx, 820, 1446);
+  drawTent(ctx, 1850, 300, '#f87171');
+  drawTent(ctx, 1962, 344, '#2dd4bf');
+  drawTent(ctx, 700, 252, '#facc15');
+  drawTent(ctx, 300, 356, '#c084fc');
+  drawTent(ctx, 1052, 1096, '#fb923c');
+  drawFloodlight(ctx, 250, 1336);
+  drawFloodlight(ctx, 2184, 520);
+  drawFloodlight(ctx, 1250, 330);
+  drawFloodlight(ctx, 2252, 1150);
+}
+
+/** The crescent's water: sandy shore, blue bay, sparkle and one buoy. */
+function drawBay(ctx) {
+  const cx = 1300;
+  const cy = 868;
+  const rx = 252;
+  const ry = 138;
+  ctx.fillStyle = '#d9c28a';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx + 18, ry + 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2e6f9e';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 60, cy - 34, rx * 0.55, ry * 0.45, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 3;
+  for (const [dx, dy, len] of [[-150, 30, 44], [-30, 66, 30], [90, -52, 38], [150, 44, 26]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx, cy + dy);
+    ctx.lineTo(cx + dx + len, cy + dy);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(cx + 120, cy + 10, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(cx + 113, cy + 6, 14, 3);
+}
+
+/** A roofed grandstand with tiered rows and a dotted crowd. */
+function drawGrandstand(ctx, x, y) {
+  const w = 640;
+  const rows = 5;
+  const rowH = 15;
+  ctx.fillStyle = '#374151';
+  ctx.fillRect(x - 10, y - 34, w + 20, 12);
+  ctx.fillRect(x + 6, y - 22, 8, 22);
+  ctx.fillRect(x + w - 14, y - 22, 8, 22);
+  ctx.fillStyle = '#2dd4bf';
+  ctx.fillRect(x - 10, y - 38, w + 20, 5);
+  let seed = 4242;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const crowd = ['#f87171', '#facc15', '#60a5fa', '#f8fafc', '#4ade80', '#fb923c'];
+  for (let r = 0; r < rows; r++) {
+    const ry = y + r * rowH;
+    ctx.fillStyle = r % 2 ? '#4b5563' : '#6b7280';
+    ctx.fillRect(x + r * 10, ry, w - r * 20, rowH - 3);
+    for (let px = x + r * 10 + 8; px < x + w - r * 10 - 6; px += 11) {
+      if (rnd() > 0.78) continue;
+      ctx.fillStyle = crowd[Math.floor(rnd() * crowd.length)];
+      ctx.beginPath();
+      ctx.arc(px + rnd() * 4, ry + 5 + rnd() * 4, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(x, y + rows * rowH, w, 10);
+}
+
+/** One team tent: pale walls, a coloured peaked roof, a soft shadow. */
+function drawTent(ctx, x, y, color) {
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 16, 46, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e5e7eb';
+  ctx.fillRect(x - 38, y, 76, 18);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x - 46, y + 2);
+  ctx.lineTo(x, y - 30);
+  ctx.lineTo(x + 46, y + 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(x - 3, y - 30, 6, 32);
+}
+
+/** A floodlight pole with a three-lamp head and a pool of light. */
+function drawFloodlight(ctx, x, y) {
+  ctx.fillStyle = 'rgba(255,255,190,0.05)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 26, 90, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#374151';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(x, y + 24);
+  ctx.lineTo(x, y - 30);
+  ctx.stroke();
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(x - 24, y - 42, 48, 14);
+  ctx.fillStyle = '#fef9c3';
+  for (const dx of [-16, 0, 16]) {
+    ctx.beginPath();
+    ctx.arc(x + dx, y - 35, 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -198,23 +363,53 @@ function drawKerbs(ctx, track) {
   }
 }
 
-/** The chequered start/finish line across the ribbon at arc 0. */
+/**
+ * The chequered start/finish line across the ribbon at arc 0, bracketed by
+ * white lines, with end posts flying chequered flags and the circuit name
+ * painted on the asphalt just past it.
+ */
 function drawStartLine(ctx, track) {
   const p = pointAt(track, 0);
+  const half = track.half;
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(Math.atan2(p.ty, p.tx));
-  const half = track.half;
-  const rows = 2;
-  const cols = 8;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(-half - 4, -13, (half + 4) * 2, 4);
+  ctx.fillRect(-half - 4, 9, (half + 4) * 2, 4);
+  const rows = 3;
+  const cols = 10;
   const cw = (half * 2) / cols;
-  const ch = 14 / rows;
+  const ch = 18 / rows;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       ctx.fillStyle = (r + c) % 2 === 0 ? '#111' : '#fff';
-      ctx.fillRect(-half + c * cw, -7 + r * ch, cw, ch);
+      ctx.fillRect(-half + c * cw, -9 + r * ch, cw, ch);
     }
   }
+  // End posts with little chequered flags.
+  for (const side of [-1, 1]) {
+    const px = side * (half + 12);
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(px - 3, -26, 6, 52);
+    for (let fr = 0; fr < 2; fr++) {
+      for (let fc = 0; fc < 2; fc++) {
+        ctx.fillStyle = (fr + fc) % 2 === 0 ? '#111' : '#fff';
+        const fx = side > 0 ? px + 3 + fc * 6 : px - 15 + fc * 6;
+        ctx.fillRect(fx, -26 + fr * 5, 6, 5);
+      }
+    }
+  }
+  ctx.restore();
+  // The name painted on the road past the line, in worn white.
+  const q = pointAt(track, 150);
+  ctx.save();
+  ctx.translate(q.x, q.y);
+  ctx.rotate(Math.atan2(q.ty, q.tx));
+  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('CRESCENT BAY', 0, 10);
   ctx.restore();
 }
 
@@ -263,14 +458,24 @@ function drawPadsAndBolts(ctx, race) {
 }
 
 function drawSkids(ctx, race) {
-  ctx.strokeStyle = 'rgba(20,20,20,0.45)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
+  // Marks fade over their six-second life; bucket them by age so the whole
+  // set strokes in a handful of paths instead of one path per mark.
+  const buckets = [[], [], [], []];
   for (const m of race.skidMarks) {
-    ctx.moveTo(m.x1, m.y1);
-    ctx.lineTo(m.x2, m.y2);
+    const f = Math.max(0, Math.min(1, (m.life ?? 6) / 6));
+    buckets[Math.min(3, Math.floor(f * 4))].push(m);
   }
-  ctx.stroke();
+  ctx.lineWidth = 4;
+  buckets.forEach((marks, i) => {
+    if (!marks.length) return;
+    ctx.strokeStyle = `rgba(20,20,20,${0.10 + i * 0.11})`;
+    ctx.beginPath();
+    for (const m of marks) {
+      ctx.moveTo(m.x1, m.y1);
+      ctx.lineTo(m.x2, m.y2);
+    }
+    ctx.stroke();
+  });
 }
 
 function drawParticles(ctx, race) {
@@ -279,39 +484,30 @@ function drawParticles(ctx, race) {
     if (p.kind === 'spark') {
       ctx.fillStyle = `rgba(253,224,71,${a})`;
       ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-    } else {
-      ctx.fillStyle = `rgba(200,200,200,${a * 0.5})`;
+    } else if (p.kind === 'gold') {
+      // Surge trail: a hot pale core inside a soft gold halo, so a surging
+      // car drags a ribbon of light behind it.
+      ctx.fillStyle = `rgba(253,224,71,${a * 0.30})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 10 + (1 - a) * 12, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255,247,204,${a})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = `rgba(205,205,205,${a * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 8 + (1 - a) * 16, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 }
 
-/**
- * One car, drawn by silhouette: nose shape, cabin, spoiler and number
- * differ per car, so the field reads apart at a glance. The player carries
- * a white ring so they are findable in a crowd.
- */
-function drawCar(ctx, car) {
-  const def = car.def;
+/** The body outline for one silhouette, traced as a path (not yet filled). */
+function traceBody(ctx, def) {
   const L = def.length;
   const W = def.width;
-  ctx.save();
-  ctx.translate(car.x, car.y);
-  ctx.rotate(car.heading + car.drift * 0.35);
-  if (car.invulnerable > 0 && Math.floor(performance.now() / 120) % 2 === 0) {
-    ctx.globalAlpha = 0.45;
-  }
-  // Shadow.
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath();
-  ctx.ellipse(2, 4, L / 2 + 2, W / 2 + 2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Body by nose shape.
-  ctx.fillStyle = def.color;
-  ctx.strokeStyle = def.dark;
-  ctx.lineWidth = 2;
   ctx.beginPath();
   if (def.nose === 'dart') {
     ctx.moveTo(L / 2, 0); ctx.lineTo(L / 2 - 10, -W / 2); ctx.lineTo(-L / 2, -W / 2);
@@ -330,14 +526,79 @@ function drawCar(ctx, car) {
     ctx.lineTo(-L / 2, W / 2); ctx.lineTo(-L / 2, -W / 2);
   }
   ctx.closePath();
+}
+
+/**
+ * One car, drawn by silhouette: nose shape, cabin, spoiler and number
+ * differ per car, so the field reads apart at a glance. The player carries
+ * a white ring so they are findable in a crowd.
+ */
+function drawCar(ctx, car) {
+  const def = car.def;
+  const L = def.length;
+  const W = def.width;
+  ctx.save();
+  ctx.translate(car.x, car.y);
+  ctx.rotate(car.heading + car.drift * 0.35);
+  if (car.invulnerable > 0 && Math.floor(performance.now() / 120) % 2 === 0) {
+    ctx.globalAlpha = 0.45;
+  }
+  // Surge glow first, so a surging car sits in a pool of gold light.
+  if ((car.surge ?? 0) > 0) {
+    ctx.fillStyle = 'rgba(253,224,71,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, L * 0.95, W * 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Shadow.
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(2, 4, L / 2 + 2, W / 2 + 2, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Body by nose shape, then light and shade clipped inside the outline,
+  // so the silhouette gains a sunlit flank and a shadowed one.
+  traceBody(ctx, def);
+  ctx.fillStyle = def.color;
+  ctx.fill();
+  ctx.save();
+  traceBody(ctx, def);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.20)';
+  ctx.beginPath();
+  ctx.ellipse(-2, -W / 2, L / 2, W / 2.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath();
+  ctx.ellipse(-2, W / 2, L / 2, W / 2.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  traceBody(ctx, def);
+  ctx.strokeStyle = def.dark;
+  ctx.lineWidth = 2;
   ctx.stroke();
-  // Cabin / cockpit.
-  ctx.fillStyle = def.dark;
+  // Cabin / cockpit with a glass shine and the driver's initial on it.
   const cab = def.nose === 'open' ? 10 : 16;
+  ctx.fillStyle = def.dark;
   ctx.beginPath();
   ctx.roundRect(-6, -W / 2 + 4, cab, W - 8, 4);
   ctx.fill();
+  ctx.fillStyle = 'rgba(191,219,254,0.5)';
+  ctx.beginPath();
+  ctx.roundRect(-6 + cab * 0.35, -W / 2 + 6, cab * 0.55, W - 12, 3);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = 'bold 9px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(def.name[0], -6 + cab / 2, 1);
+  ctx.textBaseline = 'alphabetic';
+  // Headlights at the nose.
+  ctx.fillStyle = 'rgba(254,249,195,0.95)';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(L / 2 - 7, side * (W / 2 - 5), 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Spoiler on the racier shapes.
   if (def.nose === 'dart' || def.nose === 'wedge' || def.nose === 'open') {
     ctx.fillStyle = def.dark;
@@ -348,12 +609,19 @@ function drawCar(ctx, car) {
   for (const [wx, wy] of [[L / 3, -W / 2 - 2], [L / 3, W / 2 - 2], [-L / 3, -W / 2 - 2], [-L / 3, W / 2 - 2]]) {
     ctx.fillRect(wx - 5, wy - 2, 10, 4);
   }
-  // Nitro flame while boosting; a surge burns gold instead of cyan, so a
-  // surge reads apart from plain nitro at a glance.
+  // Nitro flame while boosting; a surge burns longer and gold, with a hot
+  // core inside the tongue, so a surge reads apart from plain nitro.
   if (car.boosting) {
-    ctx.fillStyle = (car.surge ?? 0) > 0 ? '#fde047' : '#22d3ee';
+    const surging = (car.surge ?? 0) > 0;
+    const reach = surging ? 34 : 18;
+    ctx.fillStyle = surging ? '#f59e0b' : '#22d3ee';
     ctx.beginPath();
-    ctx.moveTo(-L / 2, -6); ctx.lineTo(-L / 2 - 18 - Math.random() * 10, 0); ctx.lineTo(-L / 2, 6);
+    ctx.moveTo(-L / 2, -7); ctx.lineTo(-L / 2 - reach - Math.random() * 10, 0); ctx.lineTo(-L / 2, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = surging ? '#fef08a' : '#a5f3fc';
+    ctx.beginPath();
+    ctx.moveTo(-L / 2, -4); ctx.lineTo(-L / 2 - reach * 0.55 - Math.random() * 6, 0); ctx.lineTo(-L / 2, 4);
     ctx.closePath();
     ctx.fill();
   }
@@ -404,7 +672,7 @@ function drawHud(ctx, race) {
   ctx.fillText(`SCORE ${race.score}`, 170, 66);
   // Top-centre: speed.
   panel(ctx, VIEW_W / 2 - 90, 14, 180, 64);
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = (player.surge ?? 0) > 0 ? '#fde047' : '#fff';
   ctx.font = 'bold 34px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(`${kmh(player.speed)}`, VIEW_W / 2, 50);
@@ -446,6 +714,7 @@ function drawHud(ctx, race) {
   ctx.font = '13px sans-serif';
   ctx.fillText(`BEST LAP ${fmtTime(player.bestLap)}`, VIEW_W - 30, 66);
   drawMinimap(ctx, race);
+  if (race.screen === SCREEN_RACE || race.screen === SCREEN_COUNTDOWN) drawStandings(ctx, race);
   // Bottom hint in its own pill, only while racing, so it never sits on the road.
   if (race.screen === SCREEN_RACE || race.screen === SCREEN_COUNTDOWN) {
     ctx.font = 'bold 15px sans-serif';
@@ -470,6 +739,15 @@ function drawMinimap(ctx, race) {
   ctx.save();
   ctx.translate(x0, y0);
   ctx.scale(scale, scale);
+  ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+  ctx.lineWidth = 13 / scale;
+  ctx.beginPath();
+  for (let i = 0; i <= track.count; i++) {
+    const k = i % track.count;
+    if (i === 0) ctx.moveTo(track.xs[k], track.ys[k]); else ctx.lineTo(track.xs[k], track.ys[k]);
+  }
+  ctx.closePath();
+  ctx.stroke();
   ctx.strokeStyle = '#e5e7eb';
   ctx.lineWidth = 8 / scale;
   ctx.beginPath();
@@ -479,11 +757,93 @@ function drawMinimap(ctx, race) {
   }
   ctx.closePath();
   ctx.stroke();
+  // Start-line tick, so the loop's beginning reads on the map too.
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(track.xs[0] - 16, track.ys[0] - 16, 32, 32);
   for (const car of race.cars) {
     ctx.fillStyle = car.isPlayer ? '#fff' : car.def.color;
     ctx.beginPath();
     ctx.arc(car.x, car.y, car.isPlayer ? 26 : 18, 0, Math.PI * 2);
     ctx.fill();
+    if (car.isPlayer) {
+      ctx.strokeStyle = '#0f766e';
+      ctx.lineWidth = 7 / scale;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Live standings tower: the whole field in running order with the gap back
+ * to the leader, so position reads as a story, not just a number.
+ */
+function drawStandings(ctx, race) {
+  const order = raceOrder(race);
+  const leader = order[0];
+  const x = 16;
+  const y = 92;
+  const w = 176;
+  const rowH = 21;
+  panel(ctx, x, y, w, 30 + order.length * rowH);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#9ca3af';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText('STANDINGS', x + 12, y + 19);
+  order.forEach((car, i) => {
+    const ry = y + 30 + i * rowH;
+    if (car.isPlayer) {
+      ctx.fillStyle = 'rgba(45,212,191,0.18)';
+      ctx.beginPath();
+      ctx.roundRect(x + 5, ry - 1, w - 10, rowH - 2, 5);
+      ctx.fill();
+    }
+    ctx.fillStyle = car.def.color;
+    ctx.beginPath();
+    ctx.roundRect(x + 12, ry + 3, 10, 10, 2);
+    ctx.fill();
+    ctx.fillStyle = car.isPlayer ? '#fff' : '#d1d5db';
+    ctx.font = car.isPlayer ? 'bold 13px sans-serif' : '13px sans-serif';
+    ctx.fillText(`${i + 1}  ${car.def.name}`, x + 30, ry + 13);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '12px sans-serif';
+    let gap;
+    if (car.finished) gap = 'FIN';
+    else if (i === 0) gap = '—';
+    else {
+      const d = leader.s - car.s;
+      gap = d >= race.track.length ? `+${Math.floor(d / race.track.length)} LAP` : `${Math.round(d)}m`;
+    }
+    ctx.fillText(gap, x + w - 10, ry + 13);
+    ctx.textAlign = 'left';
+  });
+}
+
+/**
+ * The big centre banner when the player's lap changes: LAP 2/3, or
+ * FINAL LAP! on the last one. The race loop sets lapBannerTime to 1.8 and
+ * counts it down; the banner fades in and out over that span.
+ */
+function drawLapBanner(ctx, race) {
+  const t = race.lapBannerTime;
+  const alpha = Math.max(0, Math.min(1, t * 2.5, (1.8 - t) * 4));
+  if (alpha <= 0) return;
+  const finalLap = race.lapBannerLap >= LAPS;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 58px sans-serif';
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+  ctx.lineWidth = 8;
+  const label = finalLap ? 'FINAL LAP!' : `LAP ${race.lapBannerLap}/${LAPS}`;
+  ctx.strokeText(label, VIEW_W / 2, 196);
+  ctx.fillStyle = finalLap ? '#fde047' : '#fff';
+  ctx.fillText(label, VIEW_W / 2, 196);
+  if (finalLap) {
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('Last lap — bring it home', VIEW_W / 2, 228);
   }
   ctx.restore();
 }
